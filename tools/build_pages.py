@@ -19,6 +19,7 @@ HEAD = """<!DOCTYPE html>
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://m3lomat-momt3a.org/{page}">
   <link rel="icon" href="assets/img/logo.png">
+  <link rel="alternate" type="application/rss+xml" title="معلومات ممتعة | Fun Facts" href="rss.xml">
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WZX4PWH4"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -263,7 +264,7 @@ def video_card(v):
 def article_card(a, cats):
     ar, en, color = cats[a["c"]]
     return (
-        f'          <a class="video-card" href="article-{a["i"]}.html">\n'
+        f'          <a class="video-card" href="{a["s"]}.html">\n'
         f'            <div class="thumb"><img loading="lazy" src="{a["thumb"]}" alt="{esc(a["ta"])}"><span class="play" style="font-size:.9rem"><span class="ar-only">{ar}</span><span class="en-only">{en}</span></span></div>\n'
         f'            <h3 dir="auto"><span class="ar-only">{esc(a["ta"])}</span><span class="en-only">{esc(a["te"])}</span></h3>\n'
         f'          </a>\n')
@@ -315,7 +316,7 @@ def build_articles_pages(cats):
         og_head = HEAD.format(
             title=f'{a["ta"]} | معلومات ممتعة',
             desc=a["ba"][:150],
-            page=f'article-{a["i"]}.html')
+            page=f'{a["s"]}.html')
         og_head = og_head.replace(
             '<link rel="icon"',
             f'  <meta property="og:type" content="article">\n'
@@ -356,9 +357,52 @@ def build_articles_pages(cats):
             out.append("        </div>\n")
         out.append("      </div>\n    </section>\n")
         out.append(FOOT)
-        open(os.path.join(ROOT, f'article-{a["i"]}.html'), "w", encoding="utf-8").write("".join(out))
+        open(os.path.join(ROOT, f'{a["s"]}.html'), "w", encoding="utf-8").write("".join(out))
+
+        # legacy URL: redirect article-N.html -> descriptive slug URL
+        stub = (f'<!DOCTYPE html>\n<html lang="ar" dir="rtl"><head><meta charset="UTF-8">\n'
+                f'<title>{esc(a["ta"])} | معلومات ممتعة</title>\n'
+                f'<link rel="canonical" href="https://m3lomat-momt3a.org/{a["s"]}.html">\n'
+                f'<meta http-equiv="refresh" content="0; url={a["s"]}.html">\n'
+                f'</head><body><script>location.replace("{a["s"]}.html")</script>\n'
+                f'<p><a href="{a["s"]}.html">{esc(a["ta"])}</a></p></body></html>\n')
+        open(os.path.join(ROOT, f'article-{a["i"]}.html'), "w", encoding="utf-8").write(stub)
 
     print("articles:", len(articles), "pages")
+
+
+def xml_esc(s):
+    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def build_rss(articles):
+    from email.utils import format_datetime
+    from datetime import datetime, timezone
+    now = format_datetime(datetime.now(timezone.utc))
+    items = []
+    for a in articles[:50]:
+        items.append(
+            f'    <item>\n'
+            f'      <title>{xml_esc(a["ta"])} | {xml_esc(a["te"])}</title>\n'
+            f'      <link>https://m3lomat-momt3a.org/{a["s"]}.html</link>\n'
+            f'      <description>{xml_esc(a["ba"][:300])}</description>\n'
+            f'      <author>معلومات ممتعة | Fun Facts</author>\n'
+            f'      <pubDate>{now}</pubDate>\n'
+            f'      <guid>https://m3lomat-momt3a.org/{a["s"]}.html</guid>\n'
+            f'    </item>\n')
+    rss = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+           '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
+           '  <channel>\n'
+           '    <title>معلومات ممتعة | Fun Facts</title>\n'
+           '    <link>https://m3lomat-momt3a.org/articles.html</link>\n'
+           '    <description>Fun facts and short articles in Arabic and English</description>\n'
+           '    <language>ar</language>\n'
+           f'    <lastBuildDate>{now}</lastBuildDate>\n'
+           '    <atom:link href="https://m3lomat-momt3a.org/rss.xml" rel="self" type="application/rss+xml"/>\n'
+           + "".join(items) +
+           '  </channel>\n</rss>\n')
+    open(os.path.join(ROOT, "rss.xml"), "w", encoding="utf-8").write(rss)
+    print("rss.xml:", min(50, len(articles)), "items")
 
 
 if __name__ == "__main__":
@@ -366,3 +410,4 @@ if __name__ == "__main__":
     build_facts_page()
     build_videos_page()
     build_articles_pages(cats)
+    build_rss(load_articles())

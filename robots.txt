@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://m3lomat-momt3a.org/sitemap.xml
+RSS: https://m3lomat-momt3a.org/rss.xml

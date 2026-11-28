@@ -816,6 +816,11 @@ EXTRA_AR = {
 "geo": "واللي بيفضل ثابت وسط كل ده إن الخريطة مش هي الأرض — هي بس محاولة لتلخيصها. الحقيقية على الأرض أغنى وأعقد، وكل معلومة جغرافية هي دعوة تكتشف العالم بنفسك، سواء بالسفر أو بالقراية والفضول.",
 }
 
+def slugify(t):
+    s = re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")
+    return s[:80].rstrip("-") or "article"
+
+
 def main():
     # safety: keep each pool to its own language
     for d in CAT_TEXT.values():
@@ -825,6 +830,9 @@ def main():
         CAT_TEXT[cat]["pool_ar"].append(extra)
     pexels = json.load(open(os.path.join(ROOT, "tools", "pexels.json"), encoding="utf-8"))
     used = {c: 0 for c in pexels}
+    slugs_used = {"index", "articles", "videos", "facts", "books", "books-en",
+                  "books-admin", "sitemap", "robots", "rss", "404", "favicon",
+                  "channel", "search", "google9a677f048b63ef24"}
     out = []
     min_words = 10**9
     for i, (cat, ta, te, ba, be) in enumerate(ARTICLES):
@@ -835,8 +843,14 @@ def main():
         pa = [ct["intro_ar"].format(t=ta), ba] + ct["pool_ar"] + [ct["outro_ar"]]
         pe = [ct["intro_en"].format(t=te), be] + ct["pool_en"] + [ct["outro_en"]]
         min_words = min(min_words, len(" ".join(pa).split()), len(" ".join(pe).split()))
+        slug = slugify(te)
+        base, n = slug, 2
+        while slug in slugs_used:
+            slug = f"{base}-{n}"
+            n += 1
+        slugs_used.add(slug)
         out.append({
-            "i": i, "c": cat,
+            "i": i, "c": cat, "s": slug,
             "ta": ta, "te": te, "ba": ba, "be": be,
             "pa": pa, "pe": pe,
             "img": p["img"], "thumb": p["thumb"],

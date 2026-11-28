@@ -160,13 +160,14 @@ def main():
         arts = json.loads(re.search(r"const ARTICLES=(\[.*\]);?\s*$", raw, re.S).group(1))
         for a in arts:
             sm += ["  <url>",
-                   f"    <loc>{DOMAIN}/article-{a['i']}.html</loc>",
+                   f"    <loc>{DOMAIN}/{a['s']}.html</loc>",
                    f"    <lastmod>{today}</lastmod>",
                    "    <changefreq>monthly</changefreq>",
                    "    <priority>0.6</priority>",
                    "    <image:image>",
                    f"      <image:loc>{esc(a['img'])}</image:loc>",
                    f"      <image:title>{esc(a['ta'])}</image:title>",
+                   f"      <image:caption>{esc(a['ba'][:200])}</image:caption>",
                    "    </image:image>",
                    "  </url>"]
     sm += ["</urlset>", ""]

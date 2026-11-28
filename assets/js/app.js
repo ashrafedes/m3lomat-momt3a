@@ -398,7 +398,7 @@
   function makeArticleCard(a) {
     var card = document.createElement("a");
     card.className = "article-card";
-    card.href = "article-" + a.i + ".html";
+    card.href = (a.s || "article-" + a.i) + ".html";
 
     var thumb = document.createElement("div");
     thumb.className = "thumb";

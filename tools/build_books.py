@@ -184,6 +184,7 @@ HEAD = """<!DOCTYPE html>
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://m3lomat-momt3a.org/{page}">
   <link rel="icon" href="assets/img/logo.png">
+  <link rel="alternate" type="application/rss+xml" title="معلومات ممتعة | Fun Facts" href="rss.xml">
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WZX4PWH4"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
