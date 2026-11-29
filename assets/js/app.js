@@ -324,8 +324,28 @@
     });
   }
 
+  // videos.js is lazy-loaded (393KB) — grid/links stay prerendered until it arrives
+  var videosRequested = false;
+  function videosReady() { return typeof VIDEOS !== "undefined"; }
+  function ensureVideosLoaded(cb) {
+    if (videosReady()) { if (cb) cb(); return; }
+    if (videosRequested) { if (cb) pendingVideoCbs.push(cb); return; }
+    videosRequested = true;
+    var s = document.createElement("script");
+    s.src = "assets/js/videos.js";
+    s.onload = function () {
+      renderVideos(true);
+      renderVideoLinks();
+      pendingVideoCbs.forEach(function (f) { f(); });
+      pendingVideoCbs = [];
+    };
+    document.body.appendChild(s);
+  }
+  var pendingVideoCbs = [];
+
   function filteredVideos() {
     var q = videoSearchEl.value.trim().toLowerCase();
+    if (!videosReady()) return [];
     return VIDEOS.filter(function (v) {
       var matchCat = videoCat === "all" || v[1] === videoCat;
       var matchSearch = q === "" || v[2].toLowerCase().indexOf(q) !== -1;
@@ -372,6 +392,7 @@
   }
 
   function renderVideos(reset) {
+    if (!videosReady()) return;
     var list = filteredVideos();
     if (reset) {
       videoGridEl.innerHTML = "";
@@ -451,6 +472,7 @@
   var vlinkCountEl = document.getElementById("vlinkCount");
 
   function renderVideoLinks() {
+    if (!videosReady()) return;
     vlinksEl.innerHTML = "";
     var list = VIDEOS.slice(0, VLINKS_N);
     list.forEach(function (v) {
@@ -554,14 +576,19 @@
     videoChipsEl.querySelectorAll(".chip").forEach(function (c) {
       c.classList.toggle("active", c === btn);
     });
+    ensureVideosLoaded();
     renderVideos(true);
   });
 
-  loadMoreBtn.addEventListener("click", function () { renderVideos(false); });
+  loadMoreBtn.addEventListener("click", function () {
+    if (videosReady()) { renderVideos(false); }
+    else { ensureVideosLoaded(function () { renderVideos(false); }); }
+  });
 
   var vDebounce;
   videoSearchEl.addEventListener("input", function () {
     clearTimeout(vDebounce);
+    ensureVideosLoaded();
     vDebounce = setTimeout(function () { renderVideos(true); }, 150);
   });
 
@@ -596,4 +623,7 @@
   renderVideoLinks();
   renderBest();
   showRandomFact();
+
+  // prefetch the video index in the background once the page is up
+  window.addEventListener("load", function () { ensureVideosLoaded(); });
 })();
