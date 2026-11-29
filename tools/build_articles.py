@@ -821,6 +821,13 @@ def slugify(t):
     return s[:80].rstrip("-") or "article"
 
 
+try:
+    from articles_unique import UNIQUE
+    UNIQUE = {k: v[0] for k, v in UNIQUE.items()}
+except ImportError:
+    UNIQUE = {}
+
+
 def main():
     # safety: keep each pool to its own language
     for d in CAT_TEXT.values():
@@ -829,6 +836,13 @@ def main():
     for cat, extra in EXTRA_AR.items():
         CAT_TEXT[cat]["pool_ar"].append(extra)
     pexels = json.load(open(os.path.join(ROOT, "tools", "pexels.json"), encoding="utf-8"))
+    pix_path = os.path.join(ROOT, "tools", "pixabay.json")
+    if os.path.exists(pix_path):
+        pixabay = json.load(open(pix_path, encoding="utf-8"))
+        for cat, photos in pixabay.items():
+            pexels.setdefault(cat, [])
+            pexels[cat] += [p for p in photos if p["img"] not in
+                            {x["img"] for x in pexels[cat]}]
     used = {c: 0 for c in pexels}
     slugs_used = {"index", "articles", "videos", "facts", "books", "books-en",
                   "books-admin", "sitemap", "robots", "rss", "404", "favicon",
@@ -840,8 +854,13 @@ def main():
         pool = pexels.get(cat) or pexels.get("nature") or []
         p = pool[used.get(cat, 0) % len(pool)] if pool else {"img": "", "thumb": "", "credit": "", "credit_url": ""}
         used[cat] = used.get(cat, 0) + 1
-        pa = [ct["intro_ar"].format(t=ta), ba] + ct["pool_ar"] + [ct["outro_ar"]]
-        pe = [ct["intro_en"].format(t=te), be] + ct["pool_en"] + [ct["outro_en"]]
+        u = UNIQUE.get(i)
+        if u:
+            pa = [ct["intro_ar"].format(t=ta), ba] + list(u[0]) + [ct["outro_ar"]]
+            pe = [ct["intro_en"].format(t=te), be] + list(u[1]) + [ct["outro_en"]]
+        else:
+            pa = [ct["intro_ar"].format(t=ta), ba] + ct["pool_ar"] + [ct["outro_ar"]]
+            pe = [ct["intro_en"].format(t=te), be] + ct["pool_en"] + [ct["outro_en"]]
         min_words = min(min_words, len(" ".join(pa).split()), len(" ".join(pe).split()))
         slug = slugify(te)
         base, n = slug, 2
