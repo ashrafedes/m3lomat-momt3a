@@ -20,12 +20,6 @@ HEAD = """<!DOCTYPE html>
   <link rel="canonical" href="https://m3lomat-momt3a.org/{page}">
   <link rel="icon" href="assets/img/logo.png">
   <link rel="alternate" type="application/rss+xml" title="معلومات ممتعة | Fun Facts" href="rss.xml">
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WZX4PWH4"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){{dataLayer.push(arguments);}}
-    gtag('js', new Date());
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
@@ -37,6 +31,13 @@ HEAD = """<!DOCTYPE html>
     window.dataLayer = window.dataLayer || [];
     function gtag(){{dataLayer.push(arguments);}}
     gtag('js', new Date());
+  </script>
+  <script type="application/ld+json">
+  {{"@context":"https://schema.org","@type":"WebSite","name":"معلومات ممتعة | Fun Facts",
+   "alternateName":"M3lomat Momt3a","url":"https://m3lomat-momt3a.org/","inLanguage":["ar","en"],
+   "publisher":{{"@type":"Organization","name":"معلومات ممتعة | Fun Facts",
+   "logo":{{"@type":"ImageObject","url":"https://m3lomat-momt3a.org/assets/img/logo.png"}},
+   "sameAs":["https://www.youtube.com/@m3lomat-momt3a"]}}}}
   </script>
 </head>
 <body>
@@ -314,8 +315,8 @@ def build_articles_pages(cats):
         ar, en, color = cats[a["c"]]
         related = [x for x in by_cat.get(a["c"], []) if x["i"] != a["i"]][:4]
         og_head = HEAD.format(
-            title=f'{a["ta"]} | معلومات ممتعة',
-            desc=a["ba"][:150],
+            title=f'{esc(a["ta"])} | معلومات ممتعة',
+            desc=esc(a["ba"][:150]),
             page=f'{a["s"]}.html')
         og_head = og_head.replace(
             '<link rel="icon"',
@@ -324,7 +325,13 @@ def build_articles_pages(cats):
             f'  <meta property="og:image" content="{a["img"]}">\n'
             f'  <script type="application/ld+json">{{"@context":"https://schema.org","@type":"Article",'
             f'"headline":"{esc(a["ta"])}","image":"{a["img"]}","inLanguage":["ar","en"],'
+            f'"mainEntityOfPage":"https://m3lomat-momt3a.org/{a["s"]}.html",'
             f'"author":{{"@type":"Organization","name":"معلومات ممتعة | Fun Facts"}}}}</script>\n'
+            f'  <script type="application/ld+json">{{"@context":"https://schema.org","@type":"BreadcrumbList",'
+            f'"itemListElement":['
+            f'{{"@type":"ListItem","position":1,"name":"مقالات","item":"https://m3lomat-momt3a.org/articles.html"}},'
+            f'{{"@type":"ListItem","position":2,"name":"{esc(ar)}","item":"https://m3lomat-momt3a.org/articles.html#{a["c"]}"}},'
+            f'{{"@type":"ListItem","position":3,"name":"{esc(a["ta"])}"}}]}}</script>\n'
             '  <link rel="icon"')
         ar_paras = a.get("pa") or [a["ba"]]
         en_paras = a.get("pe") or [a["be"]]
@@ -405,9 +412,77 @@ def build_rss(articles):
     print("rss.xml:", min(50, len(articles)), "items")
 
 
+def prerender_home(cats):
+    """Inject static cards into index.html grids so the initial HTML response
+    contains real content (app.js re-renders them client-side after load)."""
+    idx_path = os.path.join(ROOT, "index.html")
+    html = open(idx_path, encoding="utf-8").read()
+
+    def inject(grid, inner):
+        nonlocal html
+        pat = f"<!--PRERENDER:{grid}-->"
+        end = f"<!--/PRERENDER:{grid}-->"
+        html = re.sub(re.escape(pat) + ".*?" + re.escape(end),
+                      pat + "\n" + inner + "        " + end,
+                      html, flags=re.S)
+
+    vids = load_videos_flat()
+    inject("videoGrid", "".join(
+        f'          <div class="video-card"><div class="thumb">'
+        f'<img loading="lazy" src="https://i.ytimg.com/vi/{vid}/mqdefault.jpg" alt="{esc(title)}">'
+        f'<span class="play">▶</span></div><h3 dir="auto">{esc(title)}</h3></div>\n'
+        for vid, _cat, title in vids[:24]))
+
+    _, facts = parse_facts()
+    inject("factsGrid", "".join(
+        f'          <article class="fact-card">'
+        f'<span class="fact-cat" style="background:{cats[c][2]}22;border-color:{cats[c][2]}55;color:{cats[c][2]}">{cats[c][0]}</span>'
+        f'<p class="fact-text">{esc(t_ar)}</p>'
+        f'<div class="card-foot"><button class="btn ghost sm" type="button">نسخ</button></div></article>\n'
+        for t_ar, t_en, c in facts))
+
+    inject("articleGrid", "".join(
+        f'          <a class="article-card" href="{a["s"]}.html">'
+        f'<div class="thumb"><img loading="lazy" src="{a["thumb"] or a["img"]}" alt="{esc(a["ta"])}"></div>'
+        f'<div class="card-body"><span class="fact-cat" style="background:{cats[a["c"]][2]}22;'
+        f'border-color:{cats[a["c"]][2]}55;color:{cats[a["c"]][2]}">{cats[a["c"]][0]}</span>'
+        f'<h3 dir="auto">{esc(a["ta"])}</h3>'
+        f'<p class="excerpt" dir="auto">{esc(a["ba"][:110])}…</p>'
+        f'<div class="card-foot"><span class="btn ghost sm">اقرأ المزيد</span></div></div></a>\n'
+        for a in load_articles()[:6]))
+
+    inject("videoLinks", "".join(
+        f'          <a href="https://www.youtube.com/watch?v={vid}" target="_blank" rel="noopener" dir="auto">'
+        f'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">'
+        f'<path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2'
+        f' 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6'
+        f'a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12z"/></svg>'
+        f'<span>{esc(title)}</span></a>\n'
+        for vid, _cat, title in vids[:24]))
+
+    cards = ""
+    tr_path = os.path.join(ROOT, "assets/js/trending.js")
+    if os.path.exists(tr_path):
+        m = re.search(r"TRENDING=(\{.*\});?\s*$", open(tr_path, encoding="utf-8").read(), re.S)
+        if m:
+            for idx, v in enumerate(json.loads(m.group(1)).get("vids", [])):
+                featured = " featured" if idx == 0 else ""
+                cards += (
+                    f'          <div class="video-card{featured}"><div class="thumb">'
+                    f'<img loading="lazy" src="https://i.ytimg.com/vi/{v["id"]}/hqdefault.jpg" alt="{esc(v["t"])}">'
+                    f'<span class="play">▶</span><span class="rank-badge">#{idx + 1}</span>'
+                    f'<span class="views-badge">{v["v"]} مشاهدة</span></div>'
+                    f'<h3 dir="auto">{esc(v["t"])}</h3></div>\n')
+    inject("bestGrid", cards)
+
+    open(idx_path, "w", encoding="utf-8").write(html)
+    print("index.html: prerendered cards injected")
+
+
 if __name__ == "__main__":
     cats, _ = parse_facts()
     build_facts_page()
     build_videos_page()
     build_articles_pages(cats)
     build_rss(load_articles())
+    prerender_home(cats)

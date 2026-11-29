@@ -185,12 +185,6 @@ HEAD = """<!DOCTYPE html>
   <link rel="canonical" href="https://m3lomat-momt3a.org/{page}">
   <link rel="icon" href="assets/img/logo.png">
   <link rel="alternate" type="application/rss+xml" title="معلومات ممتعة | Fun Facts" href="rss.xml">
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WZX4PWH4"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){{dataLayer.push(arguments);}}
-    gtag('js', new Date());
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
@@ -202,6 +196,13 @@ HEAD = """<!DOCTYPE html>
     window.dataLayer = window.dataLayer || [];
     function gtag(){{dataLayer.push(arguments);}}
     gtag('js', new Date());
+  </script>
+  <script type="application/ld+json">
+  {{"@context":"https://schema.org","@type":"WebSite","name":"معلومات ممتعة | Fun Facts",
+   "alternateName":"M3lomat Momt3a","url":"https://m3lomat-momt3a.org/","inLanguage":["ar","en"],
+   "publisher":{{"@type":"Organization","name":"معلومات ممتعة | Fun Facts",
+   "logo":{{"@type":"ImageObject","url":"https://m3lomat-momt3a.org/assets/img/logo.png"}},
+   "sameAs":["https://www.youtube.com/@m3lomat-momt3a"]}}}}
   </script>
 </head>
 <body>
@@ -341,11 +342,11 @@ def book_page(bk, lang, idx, sections, back_page, dl, free, vids):
 """
     fname = book_page_filename(lang, idx)
     head = HEAD.format(lang=lang, dir=("rtl" if lang == "ar" else "ltr"),
-                       title=f'{bk["dt"]} | معلومات ممتعة', desc=bk["sm"][:150], page=fname,
+                       title=esc(bk["dt"]) + ' | معلومات ممتعة', desc=esc(bk["sm"][:150]), page=fname,
                        sub="اشترك", home="هل تعلم؟", v="فيديوهات", a="مقالات", b="كتب", f="المعلومات", toggle="EN") \
         if lang == "ar" else HEAD.format(
-        lang=lang, dir="ltr", title=f'{bk["dt"]} | M3lomat Momt3a',
-        desc=bk["sm"][:150], page=fname, sub="Subscribe", home="Did You Know?",
+        lang=lang, dir="ltr", title=esc(bk["dt"]) + ' | M3lomat Momt3a',
+        desc=esc(bk["sm"][:150]), page=fname, sub="Subscribe", home="Did You Know?",
         v="Videos", a="Articles", b="Books", f="Facts", toggle="عربي")
     open(os.path.join(ROOT, fname), "w", encoding="utf-8").write(head + body + FOOT)
 

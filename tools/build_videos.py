@@ -1,9 +1,30 @@
 # Regenerate assets/js/videos.js and the video entries in sitemap.xml
 # Usage: python tools/build_videos.py   (needs channel.json from yt-dlp, or it fetches it)
-import json, re, subprocess, os, glob
+import json, re, subprocess, os, glob, hashlib
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Honest lastmod: a page's date only advances when its content actually changes.
+_LM_FILE = os.path.join(ROOT, "tools", "lastmod.json")
+try:
+    _LM = json.load(open(_LM_FILE, encoding="utf-8"))
+except Exception:
+    _LM = {}
+
+
+def lastmod(fname, today):
+    path = os.path.join(ROOT, fname)
+    h = hashlib.md5(open(path, "rb").read()).hexdigest() if os.path.exists(path) else ""
+    ent = _LM.get(fname)
+    if not ent or ent.get("h") != h:
+        ent = {"h": h, "d": today}
+        _LM[fname] = ent
+    return ent["d"]
+
+
+def save_lastmod():
+    json.dump(_LM, open(_LM_FILE, "w", encoding="utf-8"), ensure_ascii=False)
 CHANNEL = "https://www.youtube.com/@m3lomat-momt3a/videos"
 DOMAIN = "https://m3lomat-momt3a.org"
 
@@ -90,7 +111,7 @@ def main():
           '        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">',
           "  <url>",
           f"    <loc>{DOMAIN}/</loc>",
-          f"    <lastmod>{datetime.now(timezone.utc).strftime('%Y-%m-%d')}</lastmod>",
+          f"    <lastmod>{lastmod('index.html', datetime.now(timezone.utc).strftime('%Y-%m-%d'))}</lastmod>",
           "    <changefreq>weekly</changefreq>",
           "    <priority>1.0</priority>",
           "    <image:image>",
@@ -115,44 +136,25 @@ def main():
                "      <video:tag>معلومات ممتعة</video:tag>",
                "    </video:video>"]
     today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
-    sm += ["  </url>",
-           "  <url>",
-           f"    <loc>{DOMAIN}/videos.html</loc>",
-           f"    <lastmod>{today}</lastmod>",
-           "    <changefreq>weekly</changefreq>",
-           "    <priority>0.9</priority>",
-           "  </url>"] + [
-           x for f in sorted(glob.glob(os.path.join(ROOT, "videos-*.html")))
-           for x in ["  <url>",
-                     f"    <loc>{DOMAIN}/{os.path.basename(f)}</loc>",
-                     f"    <lastmod>{today}</lastmod>",
-                     "    <changefreq>monthly</changefreq>",
-                     "    <priority>0.7</priority>",
-                     "  </url>"]] + [
-           "  <url>",
-           f"    <loc>{DOMAIN}/articles.html</loc>",
-           f"    <lastmod>{today}</lastmod>",
-           "    <changefreq>monthly</changefreq>",
-           "    <priority>0.8</priority>",
-           "  </url>",
-           "  <url>",
-           f"    <loc>{DOMAIN}/facts.html</loc>",
-           "    <changefreq>monthly</changefreq>",
-           "    <priority>0.8</priority>",
-           "  </url>",
-           "  <url>",
-           f"    <loc>{DOMAIN}/books.html</loc>",
-           "    <changefreq>monthly</changefreq>",
-           "    <priority>0.7</priority>",
-           "  </url>",
-           "  <url>",
-           f"    <loc>{DOMAIN}/books-en.html</loc>",
-           "    <changefreq>monthly</changefreq>",
-           "    <priority>0.7</priority>",
-           f"    <lastmod>{today}</lastmod>",
-           "    <changefreq>monthly</changefreq>",
-           "    <priority>0.8</priority>",
-           "  </url>"]
+
+    def page_entry(fname, freq, prio):
+        return ["  <url>",
+                f"    <loc>{DOMAIN}/{fname}</loc>",
+                f"    <lastmod>{lastmod(fname, today)}</lastmod>",
+                f"    <changefreq>{freq}</changefreq>",
+                f"    <priority>{prio}</priority>",
+                "  </url>"]
+
+    sm += ["  </url>"] + page_entry("videos.html", "weekly", "0.9")
+    for f in sorted(glob.glob(os.path.join(ROOT, "videos-*.html"))):
+        sm += page_entry(os.path.basename(f), "monthly", "0.7")
+    sm += (page_entry("articles.html", "monthly", "0.8") +
+           page_entry("facts.html", "monthly", "0.8") +
+           page_entry("books.html", "monthly", "0.7") +
+           page_entry("books-en.html", "monthly", "0.7"))
+    # book detail pages
+    for f in sorted(glob.glob(os.path.join(ROOT, "book-*.html"))):
+        sm += page_entry(os.path.basename(f), "monthly", "0.6")
     # individual article pages (with hero image per page)
     art_src = os.path.join(ROOT, "assets/js/articles.js")
     if os.path.exists(art_src):
@@ -161,7 +163,7 @@ def main():
         for a in arts:
             sm += ["  <url>",
                    f"    <loc>{DOMAIN}/{a['s']}.html</loc>",
-                   f"    <lastmod>{today}</lastmod>",
+                   f"    <lastmod>{lastmod(a['s'] + '.html', today)}</lastmod>",
                    "    <changefreq>monthly</changefreq>",
                    "    <priority>0.6</priority>",
                    "    <image:image>",
@@ -172,6 +174,7 @@ def main():
                    "  </url>"]
     sm += ["</urlset>", ""]
     open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8").write("\n".join(sm))
+    save_lastmod()
 
 if __name__ == "__main__":
     main()
